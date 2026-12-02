@@ -62,15 +62,10 @@ if (Test-Path $t3Runtime) {
     Write-Host "  ok: T3 Code state found at $t3Runtime"
     $t3Credential = Join-Path $mcRoot 't3-credential'
     $t3Token = Join-Path $mcRoot 't3-token.json'
-    if (-not (Test-Path $t3Credential) -and -not (Test-Path $t3Token)) {
-        Write-Host "  note: no T3 credential yet. The 't3' launcher needs one."
-        Write-Host "        In T3: Settings -> This environment -> Authorized clients -> Create link."
-        # Keep this block ASCII-only. Windows PowerShell 5.1 reads a .ps1 with
-        # no BOM as ANSI, so a UTF-8 em-dash arrives as bytes ending in 0x94 --
-        # a curly close-quote, which PowerShell accepts as a string terminator.
-        # The result is a parser error tens of lines further down.
-        Write-Host "        Save the 'This machine' URL to $t3Credential straight away:"
-        Write-Host "        the link is single-use and expires within about three minutes."
+    $t3LocalAuth = Join-Path $mcRoot 't3-local-auth'
+    if (-not (Test-Path $t3LocalAuth) -and -not (Test-Path $t3Credential) -and -not (Test-Path $t3Token)) {
+        Write-Host "  note: to enable automatic authentication for local T3, run:"
+        Write-Host "        npm run mc -- t3-auth local"
     }
 }
 else {

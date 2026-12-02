@@ -48,6 +48,10 @@ export function formatT3Doctor(input: T3DoctorInput): string[] {
         lines.push('    Fix: Settings -> This environment -> Authorized clients -> Create link,');
         lines.push('    then replace ~/.mission-control/t3-credential with the new "This machine" URL.');
         break;
+      case 'local-auth-failed':
+        lines.push(`  - ${status.detail}`);
+        lines.push('    To switch to pairing links, run npm run mc -- t3-auth pairing.');
+        break;
       case 'snapshot-unavailable':
         lines.push(`  - T3 session status is unavailable: ${status.detail}`);
         break;
