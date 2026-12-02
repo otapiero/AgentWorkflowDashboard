@@ -1,6 +1,6 @@
 import { T3_TIMEOUT_MS } from './paths.ts';
 import { discoverT3, t3Url } from './discovery.ts';
-import { T3TokenStore, hasCachedT3Token, readPairingCredential } from './auth.ts';
+import { T3TokenStore, hasCachedT3Token, localT3AuthEnabled, readPairingCredential } from './auth.ts';
 import { callT3Rpc } from './rpc.ts';
 import type { ThreadLaunchInput } from './commands.ts';
 import {
@@ -52,13 +52,11 @@ export class T3Client {
   }
 
   /**
-   * A store is worth building when there is *either* a pairing token to
-   * exchange or an access token already on disk. Requiring the pairing token
-   * would lock the board out the moment that single-use token was spent, even
-   * though the 30-day access token it bought is sitting right there.
+   * A store can reuse a cached access token, obtain one through the local CLI,
+   * or exchange a pairing link.
    */
   private tokenStore(origin: string): T3TokenStore | null {
-    if (!this.credential && !hasCachedT3Token()) return null;
+    if (!this.credential && !hasCachedT3Token(Date.now(), origin) && !localT3AuthEnabled(origin)) return null;
     // Rebuild if T3 restarted on a different port; a token is origin-scoped.
     if (!this.tokens || this.tokensOrigin !== origin) {
       this.tokens = new T3TokenStore(origin, this.credential, this.fetchImpl);
@@ -84,7 +82,7 @@ export class T3Client {
     if (!(await tokens.getToken())) {
       return {
         ok: false,
-        reason: 'credential-rejected',
+        reason: localT3AuthEnabled(discovery.origin) ? 'local-auth-failed' : 'credential-rejected',
         detail: tokens.lastError ?? 'the pairing credential was not accepted',
       };
     }
@@ -135,7 +133,7 @@ export class T3Client {
       if (res.status === 401) {
         // The token went stale. Exchange once more and retry once. A second
         // 401 means the credential itself is bad, which retrying cannot fix.
-        tokens.invalidate();
+        await tokens.invalidate(token);
         const fresh = await tokens.getToken();
         if (!fresh) {
           this.snapshotError = tokens.lastError ?? 'T3 authorization failed';

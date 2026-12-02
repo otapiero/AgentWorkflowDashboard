@@ -1,32 +1,40 @@
 # Renewing the T3 Code credential
 
-Mission Control's `t3` launcher talks to T3 Code with an access token that
-**expires every 30 days**. This is the runbook for minting a new one.
+Mission Control caches a T3 access token for up to 30 days. When it expires,
+the T3 launcher, session status, and approval detection need a fresh token.
 
-> **Current token expires: 2026-09-06** (minted 2026-08-07, valid 30 days).
+## Automatic renewal on Windows
 
-Nothing else in Mission Control is affected when it lapses. The `wt` and
-`vscode` launchers do not use T3 at all, and the board keeps reconciling every
-task to the correct phase — only T3 session liveness and approval detection go
-quiet.
+Run these commands once from Mission Control's checkout, under the Windows
+account that runs the T3 desktop app:
 
----
+```powershell
+npm run mc -- t3-auth local
+npm run mc -- doctor
+```
 
-## The two-minute version
+Mission Control uses T3's bundled `%USERPROFILE%\.t3\bin\t3.cmd` to issue
+tokens with `orchestration:read` and `orchestration:operate`. It reuses the
+cached token and issues another when the token is missing, expires, or T3
+rejects it. This mode applies to loopback T3 servers.
+
+Run `npm run mc -- t3-auth pairing` to turn off local issuance. To end the
+current session as well, revoke Mission Control's session in T3.
+
+## Manual pairing
 
 1. In T3: **Settings → This environment → Authorized clients → Create link**
 2. Dropdown → **Pairing URLs → This machine**
 3. Immediately paste it into the credential file:
 
 ```powershell
-Set-Content -Path "$env:USERPROFILE\.mc\t3-credential" -NoNewline -Value "<paste the URL>"
+Set-Content -Path "$env:USERPROFILE\.mission-control\t3-credential" -NoNewline -Value "<paste the URL>"
 ```
 
 4. Force the exchange and confirm:
 
 ```powershell
 Remove-Item "$env:USERPROFILE\.mission-control\t3-token.json" -ErrorAction SilentlyContinue
-cd c:\Users\ouriel\source\repos\otapiero\AgentWorkflowDashboard
 npm run mc -- doctor
 ```
 
@@ -47,7 +55,7 @@ T3 Code
     token exchange returned 401. A T3 pairing token is single-use and expires
     within minutes of being created, so this one is most likely spent.
     Fix: Settings -> This environment -> Authorized clients -> Create link,
-    then replace ~/.mc/t3-credential with the new "This machine" URL.
+    then replace ~/.mission-control/t3-credential with the new "This machine" URL.
 ```
 
 On the board itself the symptom is quieter: cards launched through T3 stop
@@ -63,7 +71,7 @@ This trips people up, so it is worth thirty seconds.
 
 | File | What it is | Lifetime |
 | --- | --- | --- |
-| `~/.mc/t3-credential` | The pairing link you paste | **single use, ~3 min** |
+| `~/.mission-control/t3-credential` | The pairing link you paste | **single use, ~3 min** |
 | `~/.mission-control/t3-token.json` | The access token it buys | **30 days** |
 
 The pairing link is a *bootstrap* credential — T3's own words: bootstrap
@@ -161,8 +169,8 @@ and move faster. If it happens twice in a row, confirm you copied the *whole*
 URL including the `#token=...` part; a URL truncated at the `#` contains no
 token at all.
 
-**`doctor` shows T3 ok but no agent instance lines** — that is a different
-problem. Your `~/.mc/config.yaml` is missing `t3Instance` on the agents.
+**`doctor` shows T3 ok but no agent instance lines** — check `t3Instance` on
+the agents in your Mission Control project's `config.yaml`.
 See [assets/config.example.yaml](../assets/config.example.yaml).
 
 **An agent instance says "not installed"** — T3 has not provisioned that
@@ -175,9 +183,8 @@ the provider up there.
 
 Old clients accumulate in **Authorized clients** as separate entries. Each has
 its own **Revoke** button, and there is a **Revoke others** at the top. Revoking
-the client Mission Control is using kills its access token immediately, before
-the 30 days are up — so if you revoke and the board goes quiet, come back to
-this runbook and mint a new link.
+the client Mission Control is using kills its access token immediately. Switch
+to pairing mode first if you want the revocation to end local issuance.
 
 ---
 

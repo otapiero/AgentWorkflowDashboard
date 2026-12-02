@@ -209,7 +209,6 @@ describe('T3TokenStore', () => {
     const store = new T3TokenStore('http://127.0.0.1:3773', 'pair-abc', impl);
     await store.getToken();
     expect(store.lastError).not.toBeNull();
-    store.invalidate();
     await store.getToken();
     expect(store.lastError).toBeNull();
   });

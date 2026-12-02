@@ -1,8 +1,14 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { execa } from 'execa';
+import lockfile from 'proper-lockfile';
+import { z } from 'zod';
+
 import { mcRoot } from '../paths.ts';
-import { T3_TIMEOUT_MS } from './paths.ts';
+import { T3_TIMEOUT_MS, t3Home } from './paths.ts';
 import { t3Url } from './discovery.ts';
 import { accessTokenSchema, safeParseT3 } from './schemas.ts';
 
@@ -13,7 +19,7 @@ import { accessTokenSchema, safeParseT3 } from './schemas.ts';
  * 127.0.0.1 with no credential, and Mission Control cannot bootstrap itself —
  * `desktop-bootstrap` is a handoff reserved for T3's own renderer.
  *
- * The credential is therefore minted by hand in T3, under
+ * For pairing-based authentication, a credential is minted by hand in T3 under
  * Settings -> This environment -> Authorized clients -> Create link, which
  * yields a URL of the form `http://host:3773/pair#token=XXXX`.
  *
@@ -38,7 +44,13 @@ import { accessTokenSchema, safeParseT3 } from './schemas.ts';
  * rest of Mission Control's private state and never into the checkout.
  */
 
-const T3_SCOPES = 'orchestration:read orchestration:operate';
+const T3_SCOPES = ['orchestration:read', 'orchestration:operate'];
+
+const localSessionSchema = z.object({
+  token: z.string().min(1),
+  expiresAt: z.iso.datetime({ offset: true }),
+  scopes: z.array(z.string()),
+});
 
 const GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:token-exchange';
 const SUBJECT_TOKEN_TYPE = 'urn:t3:params:oauth:token-type:environment-bootstrap';
@@ -66,15 +78,16 @@ function t3TokenCachePath(): string {
 interface CachedToken {
   accessToken: string;
   expiresAtMs: number;
+  origin?: string;
 }
 
-function readCachedToken(): CachedToken | null {
+function readCachedToken(origin?: string): CachedToken | null {
   try {
     const parsed = JSON.parse(readFileSync(t3TokenCachePath(), 'utf8'));
-    return typeof parsed?.accessToken === 'string' &&
-      parsed.accessToken.length > 0 &&
-      typeof parsed?.expiresAtMs === 'number'
-      ? { accessToken: parsed.accessToken, expiresAtMs: parsed.expiresAtMs }
+    return typeof parsed?.accessToken === 'string' && parsed.accessToken.length > 0 &&
+      Number.isFinite(parsed.expiresAtMs) &&
+      (origin === undefined || parsed.origin === undefined || parsed.origin === origin)
+      ? { accessToken: parsed.accessToken, expiresAtMs: parsed.expiresAtMs, origin: parsed.origin }
       : null;
   } catch {
     return null;
@@ -82,16 +95,73 @@ function readCachedToken(): CachedToken | null {
 }
 
 function writeCachedToken(token: CachedToken, scope: string | undefined): void {
+  const path = t3TokenCachePath();
+  const temporary = `${path}.${randomUUID()}.tmp`;
   try {
     mkdirSync(mcRoot(), { recursive: true });
     writeFileSync(
-      t3TokenCachePath(),
+      temporary,
       JSON.stringify({ ...token, scope, savedAt: new Date().toISOString() }, null, 2),
-      'utf8',
+      { encoding: 'utf8', mode: 0o600, flag: 'wx' },
     );
+    renameSync(temporary, path);
   } catch {
     // A token that cannot be persisted still works for this process. Losing
     // the cache costs a re-pair later, never the run in flight.
+    try { rmSync(temporary, { force: true }); } catch { /* Best effort. */ }
+  }
+}
+
+function localAuthPath(): string {
+  return join(mcRoot(), 't3-local-auth');
+}
+
+/** Local issuance uses the authority of the Windows user who owns T3's state. */
+export function localT3AuthEnabled(origin: string): boolean {
+  return /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(origin) &&
+    existsSync(localAuthPath());
+}
+
+export function setLocalT3Auth(enabled: boolean): void {
+  if (enabled) {
+    mkdirSync(mcRoot(), { recursive: true });
+    writeFileSync(localAuthPath(), '', { flag: 'a' });
+  } else {
+    rmSync(localAuthPath(), { force: true });
+  }
+}
+
+function lockLocalAuth(): Promise<() => Promise<void>> {
+  return lockfile.lock(localAuthPath(), {
+    realpath: false,
+    stale: T3_TIMEOUT_MS * 3,
+    retries: { retries: 10, minTimeout: 150, maxTimeout: 150 },
+  });
+}
+
+async function issueLocalToken(origin: string, now: number): Promise<CachedToken | null> {
+  const unlock = await lockLocalAuth();
+  try {
+    const cached = readCachedToken(origin);
+    if (cached && now < cached.expiresAtMs - REFRESH_MARGIN_MS) return cached;
+    if (!localT3AuthEnabled(origin)) return null;
+
+    const { stdout } = await execa(join(homedir(), '.t3', 'bin', 't3.cmd'), [
+      'auth', 'session', 'issue', '--base-dir', t3Home(), '--ttl', '30d',
+      '--label', 'Mission Control', '--json',
+      ...T3_SCOPES.flatMap((scope) => ['--scope', scope]),
+    ], { timeout: T3_TIMEOUT_MS, windowsHide: true });
+    const session = safeParseT3(localSessionSchema, JSON.parse(stdout));
+    if (!session || session.scopes.length !== T3_SCOPES.length ||
+      !T3_SCOPES.every((scope) => session.scopes.includes(scope))) return null;
+
+    const expiresAtMs = Date.parse(session.expiresAt);
+    if (!(expiresAtMs > now + REFRESH_MARGIN_MS)) return null;
+    const token = { accessToken: session.token, expiresAtMs, origin };
+    writeCachedToken(token, session.scopes.join(' '));
+    return token;
+  } finally {
+    await unlock();
   }
 }
 
@@ -144,8 +214,8 @@ export function readPairingCredential(): string | null {
 }
 
 /** True when a previously exchanged access token is on disk and still valid. */
-export function hasCachedT3Token(now: number = Date.now()): boolean {
-  const cached = readCachedToken();
+export function hasCachedT3Token(now: number = Date.now(), origin?: string): boolean {
+  const cached = readCachedToken(origin);
   return cached !== null && now < cached.expiresAtMs - REFRESH_MARGIN_MS;
 }
 
@@ -166,13 +236,21 @@ export class T3TokenStore {
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
-  invalidate(): void {
-    this.token = null;
-    this.expiresAtMs = 0;
-    // The persisted copy is the same dead token, so leaving it would make
-    // every later call reload it and 401 again.
+  async invalidate(rejectedToken: string): Promise<void> {
+    if (rejectedToken === this.token) {
+      this.token = null;
+      this.expiresAtMs = 0;
+    }
+    // A concurrent request may already have replaced the rejected token.
     try {
-      rmSync(t3TokenCachePath(), { force: true });
+      const unlock = localT3AuthEnabled(this.origin) ? await lockLocalAuth() : undefined;
+      try {
+        if (readCachedToken(this.origin)?.accessToken === rejectedToken) {
+          rmSync(t3TokenCachePath(), { force: true });
+        }
+      } finally {
+        await unlock?.();
+      }
     } catch {
       // Best effort; an unremovable cache is caught by the expiry check.
     }
@@ -183,12 +261,28 @@ export class T3TokenStore {
 
     // A token earned by an earlier process. This is what makes a board restart
     // free rather than a demand for a fresh pairing link.
-    const cached = readCachedToken();
+    const cached = readCachedToken(this.origin);
     if (cached && now < cached.expiresAtMs - REFRESH_MARGIN_MS) {
       this.token = cached.accessToken;
       this.expiresAtMs = cached.expiresAtMs;
       this.lastError = null;
       return this.token;
+    }
+
+    if (localT3AuthEnabled(this.origin)) {
+      try {
+        const token = await issueLocalToken(this.origin, now);
+        if (token) {
+          this.token = token.accessToken;
+          this.expiresAtMs = token.expiresAtMs;
+          this.lastError = null;
+          return this.token;
+        }
+      } catch {
+        // Subprocess output may contain the access token.
+      }
+      this.lastError = 'Local T3 authentication failed. Check that the T3 desktop CLI supports auth session issue and can open the local environment.';
+      return null;
     }
 
     if (!this.credential) {
@@ -202,7 +296,7 @@ export class T3TokenStore {
       subject_token: this.credential,
       subject_token_type: SUBJECT_TOKEN_TYPE,
       requested_token_type: REQUESTED_TOKEN_TYPE,
-      scope: T3_SCOPES,
+      scope: T3_SCOPES.join(' '),
       client_label: 'Mission Control',
       client_device_type: 'bot',
       client_os: 'windows',
@@ -217,7 +311,6 @@ export class T3TokenStore {
       });
 
       if (!res.ok) {
-        this.invalidate();
         // Named precisely, because a pairing token is single-use and lives
         // about three minutes: "expired" here almost always means "you took
         // longer than three minutes", not "something is misconfigured".
@@ -227,7 +320,6 @@ export class T3TokenStore {
 
       const parsed = safeParseT3(accessTokenSchema, await res.json());
       if (!parsed) {
-        this.invalidate();
         this.lastError = 'token exchange returned a body Mission Control could not understand.';
         return null;
       }
@@ -238,12 +330,11 @@ export class T3TokenStore {
       // Persist before returning: the pairing token that bought this is now
       // spent, so this response is the only credential left.
       writeCachedToken(
-        { accessToken: this.token, expiresAtMs: this.expiresAtMs },
+        { accessToken: this.token, expiresAtMs: this.expiresAtMs, origin: this.origin },
         parsed.scope,
       );
       return this.token;
     } catch (err) {
-      this.invalidate();
       this.lastError = String(err);
       return null;
     }

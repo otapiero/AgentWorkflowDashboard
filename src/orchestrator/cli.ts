@@ -33,6 +33,7 @@ import {
 } from './paths.ts';
 import { detectRepo, initProject } from './init.ts';
 import { T3Client } from './t3/client.ts';
+import { setLocalT3Auth } from './t3/auth.ts';
 import { readInstanceReadiness } from './t3/instances.ts';
 import { formatT3Doctor } from './t3/doctor.ts';
 import type { Config, TaskRecord } from '../shared/types.ts';
@@ -127,12 +128,22 @@ function printDerived(task: TaskRecord, derived: ReturnType<typeof reconcile>): 
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
   if (!command || command === 'help') {
-    console.log('commands: init | project [list|use <slug>] | mcp --project <slug> --server-url <loopback-url> | doctor | issues | import <issue> | forget <issue> | facts <issue> | reconcile <issue> | list | spawn <issue> <phase> | collect <issue>');
+    console.log('commands: init | project [list|use <slug>] | mcp --project <slug> --server-url <loopback-url> | doctor | t3-auth <local|pairing> | issues | import <issue> | forget <issue> | facts <issue> | reconcile <issue> | list | spawn <issue> <phase> | collect <issue>');
     return;
   }
 
   // Commands that run *before* a config exists must be handled here — the
   // loadConfig() below is exactly what they are there to make possible.
+  if (command === 't3-auth') {
+    const [mode] = rest;
+    if (rest.length !== 1 || (mode !== 'local' && mode !== 'pairing')) {
+      die('usage: t3-auth <local|pairing>');
+    }
+    setLocalT3Auth(mode === 'local');
+    console.log(mode === 'local' ? 'Automatic local T3 authentication enabled.' : 'T3 pairing link authentication enabled.');
+    return;
+  }
+
   if (command === 'mcp') {
     const options: Record<string, string> = {};
     for (let index = 0; index < rest.length; index += 2) {

@@ -262,23 +262,13 @@ The **Agents** panel also picks the launcher:
   One-time setup:
 
   1. Install T3 Code: `winget install T3Tools.T3Code`
-  2. Start it, then **Settings → This environment → Authorized clients → Create link**,
-     and copy the **"This machine"** pairing URL. It looks like
-     `http://127.0.0.1:3773/pair#token=XXXXXXXX`.
-  3. Save it to `%USERPROFILE%\.mission-control\t3-credential` **immediately** — the link is
-     single-use and expires about three minutes after you create it. Paste the whole
-     URL; Mission Control reads the token out of the fragment.
-  4. Give each agent a `t3Instance` in `config.yaml` (`claude` → `claudeAgent`,
+  2. Start T3 and run `npm run mc -- t3-auth local` on the Windows account that runs it.
+     Mission Control can then issue and renew scoped access tokens using T3's bundled CLI.
+  3. Give each agent a `t3Instance` in `config.yaml` (`claude` → `claudeAgent`,
      `codex` → `codex`, `copilot` → `opencode`).
-  5. `npm run mc -- doctor` reports whether each instance can actually run.
+  4. Run `npm run mc -- doctor` to check authentication and agent availability.
 
-  The pairing token is spent on first use, but the access token it buys is good for
-  30 days and is cached at `~/.mission-control/t3-token.json`, so restarting the board does
-  not need a new link. When that token expires, `doctor` says so — the renewal runbook
-  is [docs/t3-credential-renewal.md](docs/t3-credential-renewal.md).
-
-  If **Create link** is missing, turn on network access for the environment — the
-  `one-time-token` bootstrap method only exists once T3 is reachable beyond loopback.
+  Pairing links are also supported. See the [T3 authentication runbook](docs/t3-credential-renewal.md).
 
   `copilot` through T3 is a substitution, not a passthrough: it runs OpenCode's agent
   loop using Copilot's models, and needs the `opencode` CLI installed and authenticated

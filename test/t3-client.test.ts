@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execa } from 'execa';
 
 import { T3Client } from '../src/orchestrator/t3/client.ts';
 import { toT3Fact } from '../src/orchestrator/t3/facts.ts';
 import type { ThreadLaunchInput } from '../src/orchestrator/t3/commands.ts';
+
+vi.mock('execa', () => ({ execa: vi.fn() }));
 
 let home: string;
 let t3home: string;
@@ -72,7 +75,7 @@ function fakeServer(overrides: Record<string, { status?: number; body?: unknown 
   return { impl, calls };
 }
 
-function writeRuntime(): void {
+function writeRuntime(origin = 'http://127.0.0.1:3773'): void {
   mkdirSync(join(t3home, 'userdata'), { recursive: true });
   writeFileSync(
     join(t3home, 'userdata', 'server-runtime.json'),
@@ -81,7 +84,7 @@ function writeRuntime(): void {
       pid: process.pid,
       host: '127.0.0.1',
       port: 3773,
-      origin: 'http://127.0.0.1:3773',
+      origin,
     }),
     'utf8',
   );
@@ -103,6 +106,7 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true });
   rmSync(t3home, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.mocked(execa).mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -134,6 +138,49 @@ describe('status', () => {
 });
 
 describe('fetchSnapshot', () => {
+  test('renews an expired access token once for concurrent clients without a pairing link', async () => {
+    writeFileSync(join(home, 't3-local-auth'), '');
+    writeFileSync(join(home, 't3-token.json'), JSON.stringify({
+      accessToken: 'expired-token',
+      expiresAtMs: Date.now() - 1000,
+    }));
+    vi.mocked(execa).mockResolvedValue({ stdout: JSON.stringify({
+      token: 'local-token',
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      scopes: ['orchestration:read', 'orchestration:operate'],
+    }) } as Awaited<ReturnType<typeof execa>>);
+
+    const { impl, calls } = fakeServer();
+    const first = new T3Client({ fetchImpl: impl, credential: null });
+    const second = new T3Client({ fetchImpl: impl, credential: null });
+    await Promise.all([first.requireSnapshot(), second.requireSnapshot()]);
+
+    expect(execa).toHaveBeenCalledTimes(1);
+    expect(execa).toHaveBeenCalledWith(expect.any(String), expect.arrayContaining([
+      'auth', 'session', 'issue', '--base-dir', t3home, 'orchestration:read', 'orchestration:operate',
+    ]), expect.any(Object));
+    expect(calls.filter(({ url }) => url.endsWith('/api/orchestration/shell')).map(({ init }) =>
+      new Headers(init?.headers).get('authorization'),
+    )).toEqual(['Bearer local-token', 'Bearer local-token']);
+    expect(calls.some(({ url }) => url.endsWith('/oauth/token'))).toBe(false);
+  });
+
+  test('never sends a CLI-issued token to a remote origin after discovery changes', async () => {
+    writeFileSync(join(home, 't3-local-auth'), '');
+    writeFileSync(join(home, 't3-token.json'), JSON.stringify({
+      accessToken: 'local-token',
+      expiresAtMs: Date.now() + 3600_000,
+      origin: 'http://127.0.0.1:3773',
+    }));
+    writeRuntime('http://t3.example.com:3773');
+
+    const { impl, calls } = fakeServer();
+    const client = new T3Client({ fetchImpl: impl, credential: null });
+    await expect(client.status()).resolves.toMatchObject({ ok: false, reason: 'no-credential' });
+    expect(execa).not.toHaveBeenCalled();
+    expect(calls.some(({ init }) => new Headers(init?.headers).has('authorization'))).toBe(false);
+  });
+
   test('sends the bearer token', async () => {
     const { impl, calls } = fakeServer();
     const result = await new T3Client({ fetchImpl: impl, credential: 'pair-abc' }).fetchSnapshot();
