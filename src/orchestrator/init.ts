@@ -51,7 +51,7 @@ export async function detectRepo(cwd: string): Promise<DetectedRepo> {
     path = resolve(out.stdout.trim());
   } catch {
     throw new Error(
-      `${cwd} is not inside a git repository. Run this from your project's checkout.`,
+      `${cwd} is not inside a git repository. Pass the path to your project's checkout.`,
     );
   }
 

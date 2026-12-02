@@ -30,8 +30,7 @@ Selecting a layer and previewing its prompt make no GitHub requests. A newly
 discovered PR gets full status on the next poll. Failed manual lookups retry
 every five minutes and can be removed from the drawer.
 
-After upgrading, rerun `powershell -File scripts\install.ps1` to update the phase
-scripts. A pending terminal launch reserves the issue until the terminal starts.
+A pending terminal launch reserves the issue until the terminal starts.
 If the terminal never opens, use Cancel pending launch before retrying; a delayed
 cancelled terminal cannot start the agent with another run's prompt.
 
@@ -54,28 +53,38 @@ cancelled terminal cannot start the agent with another run's prompt.
 least one agent CLI — `claude`, `copilot`, and/or `codex`. T3 Code is optional
 and needed only for the `t3` launcher.
 
-## Setup
+## Install and update
+
+Clone this repository and open a terminal in the Mission Control folder. Run:
 
 ```powershell
-npm install
-npm run build
-powershell -File scripts\install.ps1
+npm run setup
 ```
 
-`install.ps1` seeds `%USERPROFILE%\.mission-control\` with the phase scripts and
-the `mc-*` command files, and checks that `git`, `gh`, `wt` and `pwsh` are on
-PATH and that `gh` is authenticated.
+Setup installs the locked dependencies, builds the dashboard, and installs the
+shared phase scripts and `mc-*` commands. To reinstall, stop the dashboard and
+run setup again from the same checkout. Existing project settings and tasks are
+kept.
 
-Then point it at a repository. Run this from inside the checkout you want to
-drive:
+On first install, give Mission Control the path to a repository you want to drive:
 
 ```powershell
-npm run mc -- init
+npm run mc -- init 'C:\src\widgets'
+npm start
 ```
 
 `init` reads the repository owner, name and default branch from `git` and `gh`,
-and your login from `gh api user`, and writes a ready `config.yaml`. Nothing to
-fill in by hand, though everything in it is yours to edit.
+and your login from `gh api user`, and writes a `config.yaml` you can edit.
+
+To update, stop the dashboard if it is running and run the update command from
+the Mission Control checkout on its default branch:
+
+```powershell
+npm run update
+```
+
+This pulls upstream changes with a fast-forward and runs setup. Start Mission
+Control again with `npm start`.
 
 ### Several repositories
 
@@ -281,7 +290,7 @@ The **Agents** panel also picks the launcher:
 Every layer below the UI is usable and testable from the CLI:
 
 ```powershell
-npm run mc -- init              # set up the repo you are standing in
+npm run mc -- init 'C:\src\widgets' # set up a local GitHub checkout
 npm run mc -- doctor            # environment + tool check
 npm run mc -- issues            # list open GitHub issues
 npm run mc -- import 3060       # put an issue on the board
