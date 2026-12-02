@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Absolute paths for everything Mission Control owns at runtime.
@@ -188,9 +189,13 @@ export function reviewWorktreePath(number: number): string {
   return join(worktreesDir(), `review-pr-${number}`);
 }
 
-/** Where install.ps1 places the user-scoped Claude command files. */
-export function claudeCommandsDir(): string {
-  return process.env.MC_CLAUDE_COMMANDS ?? join(homedir(), '.claude', 'commands');
+/**
+ * The phase prompt templates. They are read in place from this checkout, so an
+ * edit reaches the next spawn without an install step, and they never appear
+ * as commands in an agent's own sessions.
+ */
+export function promptsDir(): string {
+  return process.env.MC_PROMPTS ?? fileURLToPath(new URL('../../assets/prompts', import.meta.url));
 }
 
 /** Where Claude Code writes per-session transcripts. */
@@ -203,6 +208,6 @@ export function codexSessionsDir(): string {
   return process.env.MC_CODEX_SESSIONS ?? join(homedir(), '.codex', 'sessions');
 }
 
-export function claudeCommandPath(command: string): string {
-  return join(claudeCommandsDir(), `${command}.md`);
+export function promptTemplatePath(command: string): string {
+  return join(promptsDir(), `${command}.md`);
 }
