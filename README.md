@@ -237,6 +237,11 @@ change its gate. It does not let you add, remove or reorder phases — the set
 built into the reconciler. If a phase does not apply to your project, set its
 actor to `you` and its gate to `manual` and click through it.
 
+A phase can also carry `instructions`, text added to its prompt for this
+repository only, ahead of anything typed for a single run. It accepts the same
+`{{…}}` placeholders as the command files, so a plan phase can say "Get the
+draft reviewed before you write `{{planPath}}`."
+
 ## Where agents open
 
 The **Agents** panel also picks the launcher:

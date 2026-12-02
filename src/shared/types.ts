@@ -410,6 +410,11 @@ export interface PhaseConfig {
   onFail?: { offerSpawnPhase: string };
   /** Per-phase T3 modes. Both fields required together; see t3ModesForPhase. */
   t3?: T3PhaseModes;
+  /**
+   * This repository's standing text for the phase, rendered with the command
+   * file's placeholders and placed ahead of any per-run instructions.
+   */
+  instructions?: string;
 }
 
 export interface Config {

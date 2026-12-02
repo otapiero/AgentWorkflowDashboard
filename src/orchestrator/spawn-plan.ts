@@ -96,6 +96,7 @@ export function resolveSpawnPlan(
 
   let promptText = buildPrompt(phase.command, { ...task, branch: target.branch, worktree: target.worktreePath }, {
     customInstructions: options.customInstructions ?? task.overrides?.instructions,
+    phaseInstructions: phase.instructions,
     inlineInstructions: inline,
     artifacts: options.artifacts,
     doneMarkerName: `${phase.id}.done`,
