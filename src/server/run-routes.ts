@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { spawnPhase } from '../orchestrator/spawn/phase.ts';
 import { resolveSpawnPlan } from '../orchestrator/spawn-plan.ts';
 import { readArtifacts } from '../orchestrator/artifacts.ts';
-import { getPhaseDefaults, getTask, upsertTask } from '../orchestrator/state.ts';
+import { activeLauncher, getPhaseDefaults, getTask, upsertTask } from '../orchestrator/state.ts';
 import { isCustomRun, resolveRunPhase } from '../shared/custom-run.ts';
 import { errorMessage, findTask, type RouteContext } from './route-helpers.ts';
 import { cancelPendingLaunch } from '../orchestrator/launch-lock.ts';
@@ -102,6 +102,7 @@ export function registerRunRoutes(
         layerKey: req.body?.layerKey,
         customInstructions: req.body?.instructions || undefined,
         artifacts: readArtifacts(task.issue),
+        launcher: activeLauncher(config),
         // Unlike the spawn route this does not reject an empty raw prompt: the
         // operator hits this while typing, so it must stay forgiving.
         rawPrompt:

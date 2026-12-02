@@ -5,7 +5,7 @@ import { writePromptFile } from '../prompt.ts';
 import { readArtifacts, writeRunSnapshot } from '../artifacts.ts';
 import { isCustomRun } from '../../shared/custom-run.ts';
 import { resolveSpawnPlan } from '../spawn-plan.ts';
-import { getPhaseDefaults, getSettings } from '../state.ts';
+import { activeLauncher, getPhaseDefaults } from '../state.ts';
 import { ensureWorktree } from '../worktree.ts';
 import { validateT3Prompt } from '../t3/commands.ts';
 import { PROMPT_TOKEN, STANDING_RULES, buildAgentArgs, summarisePrompt } from './build.ts';
@@ -56,6 +56,7 @@ export async function spawnPhase(
 }
 
 async function launchPhase(config: Config, task: TaskRecord, phase: PhaseConfig, options: SpawnOptions, launchToken: string): Promise<SpawnRecord> {
+  const launcher = activeLauncher(config);
   const { target, agent, model, effort, profile, promptText } = resolveSpawnPlan(
     config,
     task,
@@ -70,10 +71,10 @@ async function launchPhase(config: Config, task: TaskRecord, phase: PhaseConfig,
       rawPrompt: options.rawPrompt,
       // What earlier runs produced, so this one can build on it.
       artifacts: readArtifacts(task.issue),
+      launcher,
     },
   );
 
-  const launcher = getSettings().launcher ?? config.launcher ?? 'wt';
   if (launcher !== 't3') {
     let script = '';
     try { script = readFileSync(runPhaseScript(), 'utf8'); } catch { /* Explain the installation step below. */ }
