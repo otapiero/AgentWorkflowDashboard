@@ -3,12 +3,8 @@
 ## Getting set up
 
 ```powershell
-npm install
-npm run build
-powershell -File scripts\install.ps1
-
-cd <the repository you want to drive>
-npm run mc -- init
+npm run setup
+npm run mc -- init 'C:\src\widgets'
 ```
 
 ## The three principles

@@ -75,6 +75,7 @@ const phaseSchema = z.object({
   gate: gateSchema,
   onFail: z.object({ offerSpawnPhase: z.string() }).optional(),
   t3: t3ModesSchema.optional(),
+  instructions: z.string().optional(),
 });
 
 const configSchema = z

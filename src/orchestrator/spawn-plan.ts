@@ -7,6 +7,7 @@ import type {
   AgentProfile,
   ArtifactRef,
   Config,
+  LauncherKind,
   PhaseConfig,
   PhaseDefaults,
   TaskRecord,
@@ -42,6 +43,8 @@ export interface SpawnPlanOptions {
    * a custom run is launched with issue context turned off.
    */
   rawPrompt?: string;
+  /** Where the run opens. A T3 thread receives only the prompt text. */
+  launcher?: LauncherKind;
 }
 
 /**
@@ -72,8 +75,12 @@ export function resolveSpawnPlan(
     );
   }
   const profile = config.agents[agent]!;
-  // Agents without a system-prompt flag carry the rules in the prompt body.
-  const inline = profile.instructionMode === 'inline' ? STANDING_RULES : undefined;
+  // Agents without a system-prompt flag carry the rules in the prompt body. So
+  // does every T3 run: a thread is started with the prompt text alone, so a
+  // flag such as --append-system-prompt never reaches the agent.
+  const inline = profile.instructionMode === 'inline' || options.launcher === 't3'
+    ? STANDING_RULES
+    : undefined;
 
   // A raw prompt is the operator's text and nothing else — no command file is
   // read, so a phase without one is fine here even though it never is below.
@@ -96,6 +103,7 @@ export function resolveSpawnPlan(
 
   let promptText = buildPrompt(phase.command, { ...task, branch: target.branch, worktree: target.worktreePath }, {
     customInstructions: options.customInstructions ?? task.overrides?.instructions,
+    phaseInstructions: phase.instructions,
     inlineInstructions: inline,
     artifacts: options.artifacts,
     doneMarkerName: `${phase.id}.done`,

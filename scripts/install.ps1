@@ -83,8 +83,9 @@ else {
 
 Write-Host ""
 if (-not (Get-ChildItem (Join-Path $mcRoot 'projects') -Directory -ErrorAction SilentlyContinue)) {
-    Write-Host "Next: cd into the repository you want to drive, then run:" -ForegroundColor Green
-    Write-Host "  npm run mc -- init" -ForegroundColor Green
+    Write-Host "Next: add your project's checkout, then start Mission Control." -ForegroundColor Green
+    Write-Host '  npm run mc -- init "C:\src\widgets"' -ForegroundColor Green
+    Write-Host "  npm start" -ForegroundColor Green
 }
 else {
     Write-Host "Next: npm start" -ForegroundColor Green

@@ -29,6 +29,8 @@
   "type": "module",
   "description": "A local cockpit for driving AI coding agents through a GitHub issue-to-merge pipeline",
   "scripts": {
+    "setup": "npm ci --include=dev && npm run build && pwsh -NoProfile -ExecutionPolicy RemoteSigned -File scripts/install.ps1",
+    "update": "git pull --ff-only && npm run setup",
     "dev": "concurrently -n server,web -c blue,magenta \"npm:dev:server\" \"npm:dev:web\"",
     "dev:server": "tsx watch src/server/index.ts",
     "dev:web": "vite",

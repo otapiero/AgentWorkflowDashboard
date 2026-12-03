@@ -128,7 +128,7 @@ function printDerived(task: TaskRecord, derived: ReturnType<typeof reconcile>): 
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
   if (!command || command === 'help') {
-    console.log('commands: init | project [list|use <slug>] | mcp --project <slug> --server-url <loopback-url> | doctor | t3-auth <local|pairing> | issues | import <issue> | forget <issue> | facts <issue> | reconcile <issue> | list | spawn <issue> <phase> | collect <issue>');
+    console.log('commands: init [repository-path] [--force] | project [list|use <slug>] | mcp --project <slug> --server-url <loopback-url> | doctor | t3-auth <local|pairing> | issues | import <issue> | forget <issue> | facts <issue> | reconcile <issue> | list | spawn <issue> <phase> | collect <issue>');
     return;
   }
 
@@ -160,7 +160,9 @@ async function main(): Promise<void> {
   }
 
   if (command === 'init') {
-    const repo = await detectRepo(process.cwd());
+    const paths = rest.filter((arg) => arg !== '--force');
+    if (paths.length > 1 || paths[0]?.startsWith('--')) die('usage: init [repository-path] [--force]');
+    const repo = await detectRepo(paths[0] ?? process.cwd());
     const { slug, configPath } = initProject(repo, { force: rest.includes('--force') });
     console.log(`project  ${slug}  (now active)`);
     console.log(`repo     ${repo.owner}/${repo.name}  (base ${repo.baseBranch})`);
@@ -178,7 +180,7 @@ async function main(): Promise<void> {
     if (!action || action === 'list') {
       const projects = listProjects();
       if (projects.length === 0) {
-        console.log('no projects yet (run: npm run mc -- init)');
+        console.log('no projects yet (run: npm run mc -- init <repository-path>)');
         return;
       }
       // Resolution can legitimately fail here (several projects, no choice),

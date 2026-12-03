@@ -96,6 +96,8 @@ export interface PromptOptions {
    * omit it; every real spawn passes it from config.
    */
   repo?: { owner: string; name: string; baseBranch: string; path: string };
+  /** The phase's standing text from config.yaml, which may use placeholders. */
+  phaseInstructions?: string;
 }
 
 export function buildPrompt(
@@ -131,6 +133,15 @@ export function buildPrompt(
     vars.baseBranch = options.repo.baseBranch;
     vars.repoPath = options.repo.path;
   }
+
+  // Standing text first, so the operator's one-off instruction is read last
+  // and can narrow it for a single run.
+  const standing = options.phaseInstructions
+    ? render(options.phaseInstructions, vars).trim()
+    : '';
+  vars.customInstructions = [standing, options.customInstructions]
+    .filter(Boolean)
+    .join('\n\n');
 
   const body = render(stripFrontmatter(readFileSync(file, 'utf8')), vars).trim();
 

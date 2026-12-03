@@ -163,6 +163,18 @@ describe('resolveSpawnPlan', () => {
     expect(plan.promptText).toContain('saved text');
   });
 
+  test("a phase's configured instructions are rendered and come before the run's own", () => {
+    // {{branch}} matters: the template's own pass fills only placeholders that
+    // come after {{customInstructions}}, so it would leave this one raw.
+    const phase = { ...implementPhase(), instructions: 'Review {{branch}} against {{baseBranch}}.' };
+    const plan = resolveSpawnPlan(config([phase]), task(), phase, {}, {
+      customInstructions: 'Skip the docs this time.',
+    });
+    const standing = plan.promptText.indexOf('Review alice/3060-Add-progress-bar against dev.');
+    expect(standing).toBeGreaterThan(-1);
+    expect(plan.promptText.indexOf('Skip the docs this time.')).toBeGreaterThan(standing);
+  });
+
   test('an inline-mode agent carries the standing rules in the prompt body', () => {
     const plan = resolveSpawnPlan(
       config(),
@@ -175,9 +187,15 @@ describe('resolveSpawnPlan', () => {
     expect(plan.promptText).toContain('worktree that Mission Control already prepared');
   });
 
-  test('a flag-mode agent does not', () => {
-    const plan = resolveSpawnPlan(config(), task(), implementPhase(), {}, {});
+  test('a flag-mode agent in a terminal does not, because its flag carries them', () => {
+    const plan = resolveSpawnPlan(config(), task(), implementPhase(), {}, { launcher: 'wt' });
     expect(plan.promptText).not.toContain('worktree that Mission Control already prepared');
+  });
+
+  test('a flag-mode agent on T3 carries them inline, since a thread gets no CLI flags', () => {
+    const plan = resolveSpawnPlan(config(), task(), implementPhase(), {}, { launcher: 't3' });
+    expect(plan.agent).toBe('claude');
+    expect(plan.promptText.startsWith('You are running inside a git worktree')).toBe(true);
   });
 
   test('throws when the phase has no command', () => {

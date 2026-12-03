@@ -142,6 +142,11 @@ pipeline:
     t3:
       runtimeMode: full-access
       interactionMode: plan
+    # Optional text added to this phase's prompt for this repository, ahead of
+    # anything typed for a single run. Any phase with a command accepts it, and
+    # it may use the command files' placeholders, for example:
+    # instructions: |
+    #   Get the draft reviewed before you write {{planPath}} or {{donePath}}.
 
   - id: implement
     label: Implement
