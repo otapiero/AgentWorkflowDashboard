@@ -80,7 +80,7 @@ beforeEach(() => {
   commands = join(home, 'commands');
   mkdirSync(commands, { recursive: true });
   process.env.MC_HOME = home;
-  process.env.MC_CLAUDE_COMMANDS = commands;
+  process.env.MC_PROMPTS = commands;
   writeFileSync(
     join(commands, 'mc-implementer.md'),
     '---\ndescription: x\n---\nImplement #$ARGUMENTS on `{{branch}}`.\n\n{{customInstructions}}\n',
@@ -90,7 +90,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete process.env.MC_HOME;
-  delete process.env.MC_CLAUDE_COMMANDS;
+  delete process.env.MC_PROMPTS;
   rmSync(home, { recursive: true, force: true });
 });
 

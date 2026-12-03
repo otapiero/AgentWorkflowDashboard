@@ -62,8 +62,9 @@ npm run setup
 ```
 
 Setup installs the locked dependencies, builds the dashboard, and installs the
-shared phase scripts and `mc-*` commands. To reinstall, stop the dashboard and
-run setup again from the same checkout. Existing project settings and tasks are
+shared phase scripts. It also removes the `mc-*` command copies that older
+versions put in `~/.claude/commands`. To reinstall, stop the dashboard and run
+setup again from the same checkout. Existing project settings and tasks are
 kept.
 
 On first install, give Mission Control the path to a repository you want to drive:
@@ -324,12 +325,13 @@ terminal that was closed.
 
 Claude Code 2.1.x surfaces user commands as *skills the model chooses to invoke*
 rather than expanding them as text, so passing `/mc-planner 3060` as an initial
-prompt does not reliably run the command (verified 2026-07-21). The installed
-`~/.claude/commands/mc-*.md` files stay the single editable source of prompt
-text; Mission Control reads them, strips the frontmatter, renders the task
-context, and passes the result to the agent verbatim — the delivery path that
-does work. If your project has its own PR-publishing skill or command,
-`mc-publish` will use it by name.
+prompt does not reliably run the command (verified 2026-07-21). The templates in
+`assets/prompts/` are the single editable source of prompt text. Mission
+Control reads them from this checkout, strips the frontmatter, renders the task
+context, and passes the result to the agent verbatim. Nothing installs them as
+agent commands, so they don't show up in your other sessions, and an edit takes
+effect on the next spawn. If your project has its own PR-publishing skill or
+command, `mc-publish` will use it by name.
 
 ## Repository notes and agent tools
 
@@ -502,7 +504,7 @@ src/
 test/                      vitest unit + process suites
 e2e/                       Playwright smoke tests over the real app
 assets/
-  claude/commands/mc-*.md  shared prompt sources, installed to ~/.claude/commands
+  prompts/mc-*.md          phase prompt templates, read in place
   scripts/                 common.ps1, run-phase.ps1
   config.example.yaml    template rendered by mc init
 scripts/install.ps1

@@ -1,11 +1,11 @@
 # Mission Control installer.
 #
 # Seeds the install root (%USERPROFILE%\.mission-control) with the phase
-# scripts and the mc-* command files, then points you at `mc init` for the
-# per-repository part. Nothing is ever written into a project checkout.
+# scripts, then points you at `mc init` for the per-repository part. Nothing is
+# ever written into a project checkout. Prompt templates are not installed:
+# Mission Control reads them from assets\prompts in this checkout.
 #
-# Safe to re-run: scripts and commands are refreshed every time; no config is
-# touched.
+# Safe to re-run: scripts are refreshed every time; no config is touched.
 
 [CmdletBinding()]
 param()
@@ -16,15 +16,12 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $assets = Join-Path $repoRoot 'assets'
 
 $mcRoot = if ($env:MC_ROOT) { $env:MC_ROOT } else { Join-Path $env:USERPROFILE '.mission-control' }
-$claudeCommands = Join-Path $env:USERPROFILE '.claude\commands'
-
 Write-Host ""
 Write-Host "Mission Control installer" -ForegroundColor Green
 Write-Host "  root:     $mcRoot"
-Write-Host "  commands: $claudeCommands"
 Write-Host ""
 
-foreach ($dir in @($mcRoot, (Join-Path $mcRoot 'scripts'), (Join-Path $mcRoot 'projects'), $claudeCommands)) {
+foreach ($dir in @($mcRoot, (Join-Path $mcRoot 'scripts'), (Join-Path $mcRoot 'projects'))) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
 
@@ -34,13 +31,17 @@ Get-ChildItem (Join-Path $assets 'scripts') -Filter *.ps1 | ForEach-Object {
     Write-Host "  script   $($_.Name)" -ForegroundColor DarkGray
 }
 
-# --- user-scoped command files ------------------------------------------
-# These stay the single editable source of prompt text. Mission Control reads
-# them at spawn time, renders the task context in, and passes the result to the
-# agent verbatim.
-Get-ChildItem (Join-Path $assets 'claude\commands') -Filter *.md | ForEach-Object {
-    Copy-Item $_.FullName $claudeCommands -Force
-    Write-Host "  command  /$($_.BaseName)" -ForegroundColor DarkGray
+# --- retired command copies ----------------------------------------------
+# Earlier installs copied the prompt templates into ~/.claude/commands, where
+# Claude Code lists them in every session. Mission Control no longer reads
+# them there, so remove the copies, matched by name only.
+$claudeCommands = Join-Path $env:USERPROFILE '.claude\commands'
+Get-ChildItem (Join-Path $assets 'prompts') -Filter *.md | ForEach-Object {
+    $retired = Join-Path $claudeCommands $_.Name
+    if (Test-Path $retired) {
+        Remove-Item $retired -Force
+        Write-Host "  removed  $retired" -ForegroundColor DarkGray
+    }
 }
 
 # --- sanity checks -------------------------------------------------------

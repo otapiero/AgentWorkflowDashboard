@@ -2,8 +2,8 @@
  * Mission Control's real HTTP app over a throwaway project, for Playwright.
  *
  * Everything the UI talks to is the production code: the routes, the notes
- * service, prompt rendering from the shipped command templates, and the
- * shipped config template. Only the facts that would come from git, gh and T3
+ * service, prompt rendering from the shipped templates in assets/prompts, and
+ * the shipped config template. Only the facts that would come from git, gh and T3
  * are fixed, and fed through the real reconcile, so every card lands in the
  * lane production would put it in. Nothing here reaches the network; the two
  * GitHub-backed endpoints (review requests, the issue picker) are answered in
@@ -11,13 +11,12 @@
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 const root = mkdtempSync(join(tmpdir(), 'mc-e2e-'));
 process.env.MC_ROOT = root;
 process.env.MC_HOME = join(root, 'projects', 'acme__widgets');
 process.env.T3_HOME = join(root, 't3');
-process.env.MC_CLAUDE_COMMANDS = resolve('assets/claude/commands');
 
 // Imported after the environment is set: paths resolve from it.
 const { configPath, mcHome } = await import('../src/orchestrator/paths.ts');

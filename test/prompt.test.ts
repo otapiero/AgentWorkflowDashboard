@@ -9,7 +9,7 @@ import {
   buildPrompt,
   renderArtifactList,
 } from '../src/orchestrator/prompt.ts';
-import { claudeCommandsDir } from '../src/orchestrator/paths.ts';
+import { promptsDir } from '../src/orchestrator/paths.ts';
 
 let home: string;
 let commands: string;
@@ -19,12 +19,12 @@ beforeEach(() => {
   commands = join(home, 'commands');
   mkdirSync(commands, { recursive: true });
   process.env.MC_HOME = home;
-  process.env.MC_CLAUDE_COMMANDS = commands;
+  process.env.MC_PROMPTS = commands;
 });
 
 afterEach(() => {
   delete process.env.MC_HOME;
-  delete process.env.MC_CLAUDE_COMMANDS;
+  delete process.env.MC_PROMPTS;
   rmSync(home, { recursive: true, force: true });
 });
 
@@ -89,10 +89,10 @@ describe('buildPrompt', () => {
     expect(buildPrompt('mc-implementer', task, {})).toBe('Implement #3060.');
   });
 
-  test('fails with a clear error naming the missing command file', () => {
+  test('fails with a clear error naming the missing template', () => {
     expect(() => buildPrompt('mc-absent', task, {})).toThrow(/mc-absent/);
     expect(() => buildPrompt('mc-absent', task, {})).toThrow(
-      new RegExp(claudeCommandsDir().replace(/\\/g, '\\\\')),
+      new RegExp(promptsDir().replace(/\\/g, '\\\\')),
     );
   });
 

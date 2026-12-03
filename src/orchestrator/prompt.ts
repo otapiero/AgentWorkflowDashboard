@@ -3,12 +3,12 @@ import { join } from 'node:path';
 
 import type { ArtifactRef } from '../shared/types.ts';
 import {
-  claudeCommandPath,
   artifactsManifestPath,
-  claudeCommandsDir,
   markerPath,
   planPath,
   promptPath,
+  promptsDir,
+  promptTemplatePath,
   taskDir,
   worktreePath,
 } from './paths.ts';
@@ -21,10 +21,10 @@ import {
  * initial prompt does not reliably run the command. Verified by probe on
  * 2026-07-21.
  *
- * The installed command file therefore stays the single, hand-editable source
- * of prompt text — it is read here, stripped of frontmatter, rendered with the
- * task's context, and passed to the agent verbatim, which is the delivery path
- * that does work.
+ * So the phase's template in assets/prompts is the single, hand-editable source
+ * of prompt text. It is read here, stripped of frontmatter, rendered with the
+ * task's context, and passed to the agent verbatim. Nothing installs it as an
+ * agent command, which would also list it in every unrelated session.
  */
 
 /** Remove a leading YAML frontmatter block, if the document opens with one. */
@@ -105,10 +105,10 @@ export function buildPrompt(
   task: PromptTask,
   options: PromptOptions,
 ): string {
-  const file = claudeCommandPath(command);
+  const file = promptTemplatePath(command);
   if (!existsSync(file)) {
     throw new Error(
-      `Command file '${command}.md' not found in ${claudeCommandsDir()}. Run scripts/install.ps1 to install the mc-* commands.`,
+      `Prompt template '${command}.md' not found in ${promptsDir()}. Check the phase's command in config.yaml.`,
     );
   }
 

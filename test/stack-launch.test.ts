@@ -27,13 +27,13 @@ import { ensureLayerWorktree } from '../src/orchestrator/layer-worktrees.ts';
 let home: string;
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'mc-stack-launch-')); process.env.MC_HOME = home;
-  process.env.MC_CLAUDE_COMMANDS = join(home, 'commands'); mkdirSync(process.env.MC_CLAUDE_COMMANDS);
-  writeFileSync(join(process.env.MC_CLAUDE_COMMANDS, 'implement.md'), '{{branch}} -> {{baseBranch}} in {{worktree}}');
+  process.env.MC_PROMPTS = join(home, 'commands'); mkdirSync(process.env.MC_PROMPTS);
+  writeFileSync(join(process.env.MC_PROMPTS, 'implement.md'), '{{branch}} -> {{baseBranch}} in {{worktree}}');
   mkdirSync(dirname(runPhaseScript()), { recursive: true });
   writeFileSync(runPhaseScript(), readFileSync(resolve('assets/scripts/run-phase.ps1'), 'utf8'));
   boundary.commands.length = 0; boundary.terminals.length = 0; vi.clearAllMocks();
 });
-afterEach(() => { delete process.env.MC_HOME; delete process.env.MC_CLAUDE_COMMANDS; rmSync(home, { recursive: true, force: true }); });
+afterEach(() => { delete process.env.MC_HOME; delete process.env.MC_PROMPTS; rmSync(home, { recursive: true, force: true }); });
 
 test('an outdated installed script is rejected before starting a terminal', async () => {
   writeFileSync(runPhaseScript(), '# older phase script');
