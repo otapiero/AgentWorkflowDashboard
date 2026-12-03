@@ -3,7 +3,14 @@ import { dirname } from 'node:path';
 
 import { mcHome, statePath } from './paths.ts';
 import { branchName, slugify } from './slug.ts';
-import type { PhaseDefaults, Settings, StateFile, TaskRecord } from '../shared/types.ts';
+import type {
+  Config,
+  LauncherKind,
+  PhaseDefaults,
+  Settings,
+  StateFile,
+  TaskRecord,
+} from '../shared/types.ts';
 
 /**
  * The persisted board.
@@ -110,6 +117,11 @@ export function setT3ProjectId(id: string): void {
 
 export function getSettings(): Settings {
   return loadState().settings ?? {};
+}
+
+/** Where a spawn opens: the Agents panel's choice, then config.yaml, then 'wt'. */
+export function activeLauncher(config: Config): LauncherKind {
+  return getSettings().launcher ?? config.launcher ?? 'wt';
 }
 
 export function setSettings(patch: Partial<Settings>): void {

@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 
 import { agentCapabilities } from '../orchestrator/agents.ts';
 import {
+  activeLauncher,
   getPhaseDefaults,
-  getSettings,
   setPhaseDefault,
   setSettings,
 } from '../orchestrator/state.ts';
@@ -43,7 +43,7 @@ export function registerConfigRoutes(
       };
     }),
     phaseDefaults: getPhaseDefaults(),
-    launcher: getSettings().launcher ?? config.launcher ?? 'wt',
+    launcher: activeLauncher(config),
   }));
 
   app.post<{ Body: { phase?: string; agent?: string; model?: string; effort?: string } }>(

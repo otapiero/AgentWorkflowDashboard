@@ -187,9 +187,15 @@ describe('resolveSpawnPlan', () => {
     expect(plan.promptText).toContain('worktree that Mission Control already prepared');
   });
 
-  test('a flag-mode agent does not', () => {
-    const plan = resolveSpawnPlan(config(), task(), implementPhase(), {}, {});
+  test('a flag-mode agent in a terminal does not, because its flag carries them', () => {
+    const plan = resolveSpawnPlan(config(), task(), implementPhase(), {}, { launcher: 'wt' });
     expect(plan.promptText).not.toContain('worktree that Mission Control already prepared');
+  });
+
+  test('a flag-mode agent on T3 carries them inline, since a thread gets no CLI flags', () => {
+    const plan = resolveSpawnPlan(config(), task(), implementPhase(), {}, { launcher: 't3' });
+    expect(plan.agent).toBe('claude');
+    expect(plan.promptText.startsWith('You are running inside a git worktree')).toBe(true);
   });
 
   test('throws when the phase has no command', () => {
