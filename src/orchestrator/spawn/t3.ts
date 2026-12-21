@@ -9,6 +9,7 @@ import {
   buildThreadLaunchInput,
   offeredEfforts,
   resolveInstanceModel,
+  taskThreadGroup,
   type ModelSelection,
 } from '../t3/commands.ts';
 import { readInstanceReadiness, type InstanceReadiness } from '../t3/instances.ts';
@@ -161,6 +162,7 @@ export async function launchT3(
     threadId: randomUUID(),
     projectId,
     title: `#${task.issue} ${phase.id}`,
+    group: taskThreadGroup(config.repo, task),
     worktreePath: plan.target?.worktreePath ?? worktreePath(task.issue),
     branch: plan.target?.branch ?? task.branch,
     modelSelection: plan.modelSelection,

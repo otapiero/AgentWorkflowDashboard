@@ -29,7 +29,7 @@ test('adopts the existing project and launches with the selected worktree, promp
   expect(getT3ProjectId()).toBe('p1');
   expect(createProject).not.toHaveBeenCalled();
   expect(launchThread).toHaveBeenCalledWith(expect.objectContaining({
-    projectId: 'p1', runtimeMode: 'approval-required', interactionMode: 'plan', modelSelection: plan.modelSelection,
+    projectId: 'p1', group: { id: expect.any(String), name: '#1 Feature' }, runtimeMode: 'approval-required', interactionMode: 'plan', modelSelection: plan.modelSelection,
     workspaceStrategy: { type: 'existing_worktree', worktreePath: 'C:\\src\\widgets-worktree', branch: 'alice/feature' },
     initialMessage: { messageId: expect.any(String), text: plan.prompt, attachments: [] },
   }));

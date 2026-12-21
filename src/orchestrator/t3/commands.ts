@@ -1,4 +1,6 @@
-import type { AgentProfile, T3PhaseModes } from '../../shared/types.ts';
+import { createHash } from 'node:crypto';
+
+import type { AgentProfile, Config, T3PhaseModes, TaskRecord } from '../../shared/types.ts';
 import type { ModelOptionDescriptor } from './instances.ts';
 
 /**
@@ -191,11 +193,46 @@ function newestRelease(family: string[], name: string): string | undefined {
   })[0];
 }
 
+export interface ThreadGroup {
+  id: string;
+  name: string;
+}
+
+/** T3 rejects the whole launch when a group name is longer than this. */
+const MAX_GROUP_NAME = 80;
+
+/**
+ * The T3 sidebar group shared by every thread launched for one task.
+ *
+ * T3 has no group record: threads carrying the same id are the group. The id
+ * is therefore derived rather than stored, so it survives lost state and
+ * matches across machines. The repo is hashed because T3 allows only 64
+ * characters of [a-zA-Z0-9_-], and repo names may hold dots.
+ *
+ * T3 ignores the group while its "Thread groups" setting is off, so there is
+ * nothing to check before sending it.
+ */
+export function taskThreadGroup(
+  repo: Pick<Config['repo'], 'owner' | 'name'>,
+  task: Pick<TaskRecord, 'issue' | 'title'>,
+): ThreadGroup {
+  const repoKey = createHash('sha256')
+    .update(`${repo.owner}/${repo.name}`.toLowerCase())
+    .digest('hex')
+    .slice(0, 12);
+  return {
+    id: `mc-${repoKey}-${task.issue}`,
+    // Trimmed after the cut: T3 also rejects a name ending in a space.
+    name: `#${task.issue} ${task.title}`.slice(0, MAX_GROUP_NAME).trim(),
+  };
+}
+
 export interface ThreadLaunchInput {
   commandId: string;
   threadId: string;
   projectId: string;
   title: string;
+  group: ThreadGroup;
   modelSelection: ModelSelection;
   runtimeMode: T3PhaseModes['runtimeMode'];
   interactionMode: T3PhaseModes['interactionMode'];
@@ -209,6 +246,7 @@ export function buildThreadLaunchInput(input: {
   threadId: string;
   projectId: string;
   title: string;
+  group: ThreadGroup;
   worktreePath: string;
   branch: string;
   modelSelection: ModelSelection;
@@ -222,6 +260,7 @@ export function buildThreadLaunchInput(input: {
     threadId: input.threadId,
     projectId: input.projectId,
     title: input.title,
+    group: input.group,
     modelSelection: input.modelSelection,
     runtimeMode: input.modes.runtimeMode,
     interactionMode: input.modes.interactionMode,

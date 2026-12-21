@@ -346,6 +346,7 @@ test('a failed HTTP error body loses liveness without throwing out of the poller
 describe('protocol 2 thread launch', () => {
   const input: ThreadLaunchInput = {
     commandId: 'cmd-1', threadId: 'thread-2', projectId: 'p1', title: 'Plan',
+    group: { id: 'mc-widgets-1', name: '#1 Plan' },
     modelSelection: { instanceId: 'codex', model: 'gpt-5.6-sol' },
     runtimeMode: 'approval-required' as const, interactionMode: 'plan' as const,
     workspaceStrategy: { type: 'existing_worktree' as const, worktreePath: 'C:\\src\\widgets', branch: 'alice/feature' },

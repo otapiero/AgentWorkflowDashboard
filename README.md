@@ -269,6 +269,10 @@ The **Agents** panel also picks the launcher:
   PID guess for those phases. Mission Control never starts T3's server and never modifies
   T3 itself; it attaches to the one the desktop application already runs.
 
+  Every thread launched for a task joins one sidebar group named after it, such as
+  `#12 Add search`. To see the groups, turn on **Thread groups** in T3's Settings → Labs.
+  Launches work the same with it off.
+
   Requires T3 orchestration protocol 2, verified with T3 Code 0.1.0. Status uses
   `GET /api/orchestration/shell` with `x-t3-orchestration-protocol: 2`. Launches use
   `orchestration.launchThread` over a short-lived authenticated WebSocket. The old
