@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { runGit } from './git.ts';
 import { reviewWorktreePath, worktreePath, worktreesDir } from './paths.ts';
@@ -110,6 +110,26 @@ export function worktreeExists(issue: number): boolean {
   return existsSync(worktreePath(issue));
 }
 
+// Git registers the worktree before writing its files. Until the first index
+// is published, status reports every tracked file as deleted. Check on disk
+// because a detached terminal can be doing the checkout in another process.
+function hasWorktreeIndex(path: string): boolean {
+  const dotGit = join(path, '.git');
+  try {
+    const pointer = readFileSync(dotGit, 'utf8').trim();
+    return pointer.startsWith('gitdir: ') && existsSync(resolve(path, pointer.slice(8), 'index'));
+  } catch {
+    // A standalone checkout has a .git directory instead of a gitfile.
+    return existsSync(join(dotGit, 'index'));
+  }
+}
+
+export function assertWorktreeReady(path: string): void {
+  if (!hasWorktreeIndex(path)) {
+    throw new Error(`The checkout at ${path} is incomplete. Wait for Git to finish before retrying.`);
+  }
+}
+
 export async function fetchBase(config: Config): Promise<void> {
   // Always cut from the latest dev; a stale base is a merge conflict later.
   await git(['fetch', 'origin', config.repo.baseBranch], config.repo.path);
@@ -127,7 +147,10 @@ export async function ensureWorktree(
   branch: string,
 ): Promise<{ path: string; created: boolean }> {
   const path = worktreePath(issue);
-  if (worktreeExists(issue)) return { path, created: false };
+  if (worktreeExists(issue)) {
+    assertWorktreeReady(path);
+    return { path, created: false };
+  }
 
   await fetchBase(config);
 
@@ -211,8 +234,9 @@ export async function gatherGitFacts(
     unpushedCommits: 0,
     hasPushedCommits: false,
   };
-  if (!worktreeExists(issue)) {
-    // No local checkout, but the branch may still be pushed from elsewhere.
+  const path = worktreePath(issue);
+  if (!worktreeExists(issue) || !hasWorktreeIndex(path)) {
+    // No usable local checkout, but the branch may still be pushed from elsewhere.
     const pushed = await git(
       [
         'rev-list',
@@ -224,7 +248,6 @@ export async function gatherGitFacts(
     return { ...empty, hasPushedCommits: parseCount(pushed.stdout) > 0 };
   }
 
-  const path = worktreePath(issue);
   // A stacked issue reuses this checkout across PR branches. Measure local
   // changes against the checked-out branch, rather than the issue's original one.
   const current = await git(['symbolic-ref', '--quiet', '--short', 'HEAD'], path);

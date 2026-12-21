@@ -5,7 +5,7 @@ vi.mock('execa', () => ({ execa, execaSync: vi.fn(() => ({ stdout: '' })) }));
 
 import { createStackCollector } from '../src/orchestrator/github-stack.ts';
 import { newTask } from '../src/orchestrator/state.ts';
-import { listBranches } from '../src/orchestrator/worktree.ts';
+import { ensureWorktree, listBranches } from '../src/orchestrator/worktree.ts';
 import type { Config } from '../src/shared/types.ts';
 
 const config = {
@@ -26,6 +26,20 @@ beforeEach(() => {
  * that never returns wedges the board for good. Each call must be bounded.
  */
 describe('external commands are bounded', () => {
+  test('a slow checkout can finish without extending the deadline for background branch scans', async () => {
+    vi.stubEnv('MC_PROJECT', 'acme__widgets');
+    try {
+      await ensureWorktree(config, 1, 'alice/1-feature');
+      const timeoutFor = (command: string) =>
+        execa.mock.calls.find(([, args]) => args[0] === command)?.[2].timeout;
+      expect(timeoutFor('branch')).toBeLessThan(90_000);
+      expect(timeoutFor('worktree')).toBeGreaterThan(5 * 60_000);
+      expect(Number.isFinite(timeoutFor('worktree'))).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('a timed-out gh degrades to an unavailable board rather than hanging', async () => {
     const timedOut = Object.assign(new Error('Command timed out'), { timedOut: true });
     execa.mockRejectedValue(timedOut);

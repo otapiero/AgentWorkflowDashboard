@@ -87,7 +87,7 @@ async function launchPhase(config: Config, task: TaskRecord, phase: PhaseConfig,
   if (launcher === 't3') validateT3Prompt(promptText);
   // Never snapshot a checkout while git is still populating it.
   if (target.layerKey || (task.stack?.layers.length && existsSync(target.worktreePath))) await ensureLayerWorktree(config, task, target);
-  else if (task.stack?.layers.length || launcher === 't3' || launcher === 'vscode') {
+  else if (task.stack?.layers.length || launcher !== 'wt' || existsSync(target.worktreePath)) {
     await ensureWorktree(config, task.issue, task.branch);
   }
   assertLaunchReservation(task.issue, launchToken);
