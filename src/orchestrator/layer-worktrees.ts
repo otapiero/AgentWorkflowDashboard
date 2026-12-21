@@ -4,7 +4,7 @@ import { runGit } from './git.ts';
 import type { Config, TaskRecord } from '../shared/types.ts';
 import type { ExecutionTarget } from './execution-target.ts';
 import { taskDir, worktreePath, worktreesDir } from './paths.ts';
-import { removeLayerWorktree } from './worktree.ts';
+import { assertWorktreeReady, removeLayerWorktree } from './worktree.ts';
 
 interface OwnedLayer { path: string; branch: string; number: number }
 const manifest = (issue: number) => join(taskDir(issue), 'layer-worktrees.json');
@@ -23,6 +23,7 @@ export async function ensureLayerWorktree(config: Config, task: TaskRecord, targ
   const exists = existsSync(target.worktreePath);
   let switching = false;
   if (exists) {
+    assertWorktreeReady(target.worktreePath);
     const actual = await git(['symbolic-ref', '--short', 'HEAD'], target.worktreePath);
     const top = await git(['rev-parse', '--show-toplevel'], target.worktreePath);
     if (relative(realpathSync.native(top), realpathSync.native(target.worktreePath)) !== '') throw new Error('The selected directory is not a registered worktree');

@@ -1,5 +1,5 @@
 /**
- * The ceiling on any external command MC shells out to.
+ * Default ceiling for external commands, including every background scan.
  *
  * Every reconcile runs behind the poller's single serialized promise, so one
  * command that never returns does not just lose its own result — it wedges the

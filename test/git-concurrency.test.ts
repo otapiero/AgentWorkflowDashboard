@@ -1,9 +1,39 @@
 import { expect, test, vi } from 'vitest';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { mcRoot, worktreePath } from '../src/orchestrator/paths.ts';
 import type { Config } from '../src/shared/types.ts';
 
 const execa = vi.hoisted(() => vi.fn());
 vi.mock('execa', () => ({ execa }));
-import { listBranches } from '../src/orchestrator/worktree.ts';
+import { ensureWorktree, gatherGitFacts, listBranches } from '../src/orchestrator/worktree.ts';
+
+test('polls and retries skip a linked worktree until Git publishes its first index', async () => {
+  vi.stubEnv('MC_PROJECT', 'acme__widgets');
+  try {
+    const config = { repo: { path: 'C:\\src\\widgets', baseBranch: 'main' } } as Config;
+    const path = worktreePath(1);
+    const gitDir = join(mcRoot(), 'widgets', '.git', 'worktrees', 'issue-1');
+    mkdirSync(path, { recursive: true });
+    mkdirSync(gitDir, { recursive: true });
+    writeFileSync(join(path, '.git'), `gitdir: ${relative(path, gitDir)}\n`);
+    writeFileSync(join(gitDir, 'index.lock'), '');
+    execa.mockImplementation(async (_, args) => ({
+      stdout: args[0] === 'status' ? 'D  widget.txt\n?? notes.txt' : '',
+    }));
+
+    const poll = () => gatherGitFacts(config, 1, 'alice/1-feature');
+    expect((await poll()).dirtyFileCount).toBe(0);
+    await expect(ensureWorktree(config, 1, 'alice/1-feature')).rejects.toThrow(/incomplete/i);
+
+    // A later index lock during ordinary editing must not hide real changes.
+    writeFileSync(join(gitDir, 'index'), '');
+    expect((await poll()).dirtyFileCount).toBe(2);
+    await expect(ensureWorktree(config, 1, 'alice/1-feature')).resolves.toMatchObject({ created: false });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 test('bounds Git processes across callers and releases capacity after a failed command', async () => {
   let active = 0;
